@@ -10,7 +10,13 @@ from housewatcher.main import create_app
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(
-        data_dir=tmp_path / "data", web_dist=tmp_path / "dist", hass_url="", hass_token="", version="test", commit="abc1234def"
+        data_dir=tmp_path / "data",
+        web_dist=tmp_path / "dist",
+        hass_url="",
+        hass_token="",
+        version="test",
+        commit="abc1234def",
+        home_poll=0.05,
     )
 
 

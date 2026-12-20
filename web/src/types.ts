@@ -29,6 +29,7 @@ export interface Device {
 export interface Home {
   name: string;
   model: string | null;
+  model_url?: string; // set by the server with the model; changes when the file does
   floors: Floor[];
   rooms: Room[];
   devices: Device[];

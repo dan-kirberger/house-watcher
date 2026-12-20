@@ -6,9 +6,12 @@ Run: `uvicorn housewatcher.main:create_app --factory` (see server/dev.sh and the
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
@@ -35,20 +38,67 @@ class CallBody(BaseModel):
     data: dict[str, Any] = {}
 
 
+Stamp = tuple[tuple[int, int] | None, ...]
+
+
+def _stat(path: Path) -> tuple[int, int] | None:
+    try:
+        st = path.stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
 class AppState:
     def __init__(self, settings: Settings, hub: Hub) -> None:
         self.settings = settings
         self.hub = hub
         self.home: Home | None = None
         self.home_error = ""
+        self.stamp: Stamp = ()  # what home.yaml (and the model) looked like at the last load
+
+    @property
+    def yaml_path(self) -> Path:
+        return self.settings.home_dir / "home.yaml"
+
+    def model_path(self) -> Path | None:
+        return self.settings.home_dir / self.home.model if self.home and self.home.model else None
+
+    def files_stamp(self) -> Stamp:
+        model = self.model_path()
+        return (_stat(self.yaml_path), _stat(model) if model else None)
 
     def reload_home(self) -> None:
+        """Read home.yaml again. The example is only copied in at startup, never here: an editor that
+        deletes and rewrites the file mid-save mustn't get the example house in between."""
         try:
-            self.home = load_home(ensure_home(self.settings.home_dir))
+            self.home = load_home(self.yaml_path)
             self.home_error = ""
             self.hub.watch(self.home)
         except HomeError as exc:  # keep the last good home, show the problem
             self.home_error = str(exc)
+        self.stamp = self.files_stamp()
+        self.hub.broadcast({"type": "home"})
+
+    def home_body(self) -> dict:
+        home = self.home.model_dump() if self.home else None
+        if home and (model := self.model_path()):
+            # A changed .glb gets a new URL, so browsers don't draw the cached one.
+            home["model_url"] = f"/home-files/{quote(self.home.model)}?v={(_stat(model) or (0, 0))[0]}"
+        return {"home": home, "error": self.home_error}
+
+    async def watch_files(self) -> None:
+        """Reload when home.yaml or the model changes. Polls the mtime: file watchers miss edits on
+        Unraid user shares and over SMB. Waits until a change has settled for one poll, so a
+        half-written save isn't read."""
+        seen = self.stamp
+        while True:
+            await asyncio.sleep(self.settings.home_poll)
+            now = self.files_stamp()
+            if now != self.stamp and now == seen:
+                log.info("home files changed, reloading")
+                self.reload_home()
+            seen = now
 
 
 def create_app(settings: Settings | None = None, hub: Hub | None = None) -> FastAPI:
@@ -60,10 +110,16 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
     async def lifespan(_app: FastAPI):
         logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
         s.data_dir.mkdir(parents=True, exist_ok=True)
+        ensure_home(s.home_dir)
         st.reload_home()
         await hub.start()
+        watcher = asyncio.create_task(st.watch_files()) if s.home_poll > 0 else None
         log.info("house-watcher %s: %s, home at %s", s.version, hub.status()["detail"], s.home_dir)
         yield
+        if watcher:
+            watcher.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await watcher
         await hub.stop()
 
     app = FastAPI(title="house-watcher", lifespan=lifespan)
@@ -76,12 +132,12 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
 
     @app.get("/api/home")
     def home() -> dict:
-        return {"home": st.home.model_dump() if st.home else None, "error": st.home_error}
+        return st.home_body()
 
     @app.post("/api/home/reload")
     def home_reload() -> dict:
         st.reload_home()
-        return home()
+        return st.home_body()
 
     @app.get("/home-files/{path:path}")
     def home_file(path: str) -> FileResponse:
@@ -107,7 +163,8 @@ def create_app(settings: Settings | None = None, hub: Hub | None = None) -> Fast
 
     @app.websocket("/api/ws")
     async def ws(socket: WebSocket) -> None:
-        """Live states: a {"type": "hello"} snapshot, then "state" and "hub" messages as they happen."""
+        """Live states: a {"type": "hello"} snapshot, then "state" and "hub" messages as they happen,
+        and {"type": "home"} when home.yaml was reloaded (refetch /api/home)."""
         await socket.accept()
         q = hub.subscribe()
         recv: asyncio.Task | None = None

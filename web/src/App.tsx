@@ -14,8 +14,20 @@ export function App() {
   const [toast, setToast] = useState("");
   const live = useLive();
 
+  // Fetch the house at start, and again whenever the server says home.yaml was reloaded (or after a
+  // reconnect). `home` here is the house shown when that happened; say so only if it really changed.
   useEffect(() => {
-    getHome().then((r) => (setHome(r.home), setHomeError(r.error)), (e) => setHomeError(String(e.message ?? e)));
+    getHome().then(
+      (r) => {
+        if (home && r.home && !r.error && JSON.stringify(home) !== JSON.stringify(r.home)) flash("home.yaml changed. The house is up to date.");
+        setHome(r.home);
+        setHomeError(r.error);
+      },
+      (e) => setHomeError(String(e.message ?? e)),
+    );
+  }, [live.homeRev]);
+
+  useEffect(() => {
     getInfo().then(setInfo, () => {});
     const onHash = () => setViewState(readView());
     window.addEventListener("hashchange", onHash);
@@ -86,7 +98,7 @@ export function App() {
           {view.edit ? "Done placing" : "Place devices"}
         </button>
         {view.edit ? (
-          <PlacementCard home={home} pick={pick} onCopied={() => flash("Copied. Paste it under devices: in home.yaml, then Reload home.")} onReload={() => reloadHome().then((r) => (setHome(r.home), setHomeError(r.error), flash(r.error || "Home reloaded.")))} />
+          <PlacementCard home={home} pick={pick} onCopied={() => flash("Copied. Paste it under devices: in home.yaml and save; the app picks it up by itself.")} onReload={() => reloadHome().then((r) => (setHome(r.home), setHomeError(r.error), flash(r.error || "Home reloaded.")))} />
         ) : selected ? (
           <DeviceCard device={selected} home={home!} live={live} onCall={call} onClose={() => setView({ sel: "" })} />
         ) : (

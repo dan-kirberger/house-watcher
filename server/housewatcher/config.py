@@ -19,6 +19,7 @@ class Settings:
     hass_token: str  # HA long-lived access token
     version: str
     commit: str
+    home_poll: float = 1.0  # seconds between checks of home.yaml (and the model) for edits; 0 = off
 
     @property
     def home_dir(self) -> Path:
@@ -34,4 +35,5 @@ def load() -> Settings:
         hass_token=env.get("HW_HASS_TOKEN") or "",
         version=env.get("HW_VERSION") or "dev",
         commit=env.get("HW_COMMIT") or "",
+        home_poll=float(env.get("HW_HOME_POLL") or 1.0),
     )

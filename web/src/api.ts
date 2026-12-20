@@ -23,16 +23,19 @@ export interface Live {
   states: Record<string, EntityState>;
   hub: HubStatus | null;
   connected: boolean;
+  /** Bumps when home.yaml was reloaded on the server, or after a reconnect: refetch /api/home. */
+  homeRev: number;
 }
 
 /** Live device states over /api/ws, reconnecting (with backoff) whenever the link drops. */
 export function useLive(): Live {
-  const [live, setLive] = useState<Live>({ states: {}, hub: null, connected: false });
+  const [live, setLive] = useState<Live>({ states: {}, hub: null, connected: false, homeRev: 0 });
   useEffect(() => {
     let ws: WebSocket | null = null;
     let stopped = false;
     let delay = 500;
     let timer: number | undefined;
+    let connectedBefore = false;
     const connect = () => {
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
       ws = new WebSocket(`${proto}//${location.host}/api/ws`);
@@ -41,11 +44,15 @@ export function useLive(): Live {
         const msg = JSON.parse(ev.data);
         if (msg.type === "hello") {
           const states = Object.fromEntries((msg.states as EntityState[]).map((s) => [s.entity_id, s]));
-          setLive({ states, hub: msg.hub, connected: true });
+          // After a reconnect (e.g. the server was updated) the house may have changed meanwhile.
+          setLive((l) => ({ states, hub: msg.hub, connected: true, homeRev: l.homeRev + (connectedBefore ? 1 : 0) }));
+          connectedBefore = true;
         } else if (msg.type === "state") {
           setLive((l) => ({ ...l, states: { ...l.states, [msg.state.entity_id]: msg.state } }));
         } else if (msg.type === "hub") {
           setLive((l) => ({ ...l, hub: msg.hub }));
+        } else if (msg.type === "home") {
+          setLive((l) => ({ ...l, homeRev: l.homeRev + 1 }));
         }
       };
       ws.onclose = () => {

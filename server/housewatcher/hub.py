@@ -86,6 +86,10 @@ class Hub:
     def unsubscribe(self, q: asyncio.Queue) -> None:
         self._subs.discard(q)
 
+    def broadcast(self, msg: dict[str, Any]) -> None:
+        """Send a message to every open browser (e.g. {"type": "home"} when home.yaml changed)."""
+        self._publish(msg)
+
     def _publish(self, msg: dict[str, Any]) -> None:
         for q in list(self._subs):
             try:
