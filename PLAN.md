@@ -23,7 +23,8 @@ only (nothing is deployed yet, and it has never talked to the real Home Assistan
 - Live updates over `/api/ws`, demo hub (`MockHub`): **checked locally** + tests
 - `HassHub` (Home Assistant WebSocket API: auth, get_states, state_changed, call_service, reconnect): **tested against a fake HA** only
 - Phone layout (bottom sheet): **checked locally** in headless Chrome at 520 px
-- Docker image builds and runs: **checked locally**. GHCR publishing and the Unraid template: **assumed** (CI hasn't run yet)
+- Docker image builds and runs: **checked locally**. CI green and `ghcr.io/dan-kirberger/house-watcher:latest`
+  published and anonymously pullable: **verified** 2026-12-20. Unraid template: **assumed** until #1
 
 **The to-do list lives in GitHub issues.** [#9 Roadmap](https://github.com/dan-kirberger/house-watcher/issues/9)
 lists them all in order; each issue has its own checklist and notes. Tick boxes there as work
