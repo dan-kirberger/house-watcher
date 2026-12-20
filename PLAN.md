@@ -21,6 +21,9 @@ only (nothing is deployed yet, and it has never talked to the real Home Assistan
 - Device markers by type with on/off glow, sensor values, tap to toggle, device card with brightness: **checked locally** (demo devices)
 - Placement mode: click a surface → `[x, y, z]`, the room it's in, and a home.yaml line to copy: **checked locally**
 - Live updates over `/api/ws`, demo hub (`MockHub`): **checked locally** + tests
+- Saving `home.yaml` (or the .glb) updates open pages within ~2 s, no reload; a broken save keeps the
+  last good house and shows the error banner ([#5](https://github.com/dan-kirberger/house-watcher/issues/5)):
+  **checked locally** in headless Chrome + tests. The .glb cache-busting is tested on the server only
 - `HassHub` (Home Assistant WebSocket API: auth, get_states, state_changed, call_service, reconnect): **tested against a fake HA** only
 - Phone layout (bottom sheet): **checked locally** in headless Chrome at 520 px
 - Docker image builds and runs: **checked locally**. CI green and `ghcr.io/dan-kirberger/house-watcher:latest`
@@ -34,8 +37,9 @@ lands, and keep this section's state summary true.
 1. [#1](https://github.com/dan-kirberger/house-watcher/issues/1) Deploy to Unraid and connect Home Assistant
 2. [#2](https://github.com/dan-kirberger/house-watcher/issues/2) Describe the real house in `home.yaml`
 3. Phase 1 features: [#3](https://github.com/dan-kirberger/house-watcher/issues/3) save placements,
-   [#4](https://github.com/dan-kirberger/house-watcher/issues/4) more device types,
-   [#5](https://github.com/dan-kirberger/house-watcher/issues/5) reload on file change
+   [#4](https://github.com/dan-kirberger/house-watcher/issues/4) more device types
+   ([#5](https://github.com/dan-kirberger/house-watcher/issues/5) reload on file change is done locally;
+   close it once it's seen working on Unraid, editing over SMB)
 
 ## Architecture
 
@@ -71,8 +75,7 @@ Checklists live in the issues; this is the shape.
 1. **Interactive 3D shell and smart devices (MVP).** House from room rectangles or a `.glb`,
    cutaways, devices shown and switched in place, placement mode. Skeleton done (checked locally);
    remaining: [#3](https://github.com/dan-kirberger/house-watcher/issues/3),
-   [#4](https://github.com/dan-kirberger/house-watcher/issues/4),
-   [#5](https://github.com/dan-kirberger/house-watcher/issues/5).
+   [#4](https://github.com/dan-kirberger/house-watcher/issues/4).
 2. **Cameras** ([#6](https://github.com/dan-kirberger/house-watcher/issues/6)). Camera markers
    with FOV cones; tap for a WebRTC live view (go2rtc) in a panel, never projected onto geometry.
 3. **Where's the dog** ([#7](https://github.com/dan-kirberger/house-watcher/issues/7)). Room-level
@@ -97,6 +100,16 @@ Checklists live in the issues; this is the shape.
 - **Result:** tests green (19 server, 6 web); UI checked in headless Chrome at desktop and phone
   sizes; image builds and serves. Not deployed. To-do list moved into GitHub issues #1–#9.
 
+### v0.2: reload home.yaml on save, 2026-12-20, checked locally
+- **Why:** make the edit-in-a-text-editor loop (VS Code over SMB on appdata) pleasant until #3 lands.
+- **Changed:** the server polls the mtime/size of home.yaml and the model every `HW_HOME_POLL` s
+  (1 s), reloads once a change has held for one poll, and pushes `{"type": "home"}` over `/api/ws`;
+  pages refetch `/api/home` (also after a reconnect) and show a toast if the house changed. The model
+  is served as `model_url` with `?v=<mtime>`. Reloads no longer re-seed the example if home.yaml is
+  missing (only startup does), so a delete-and-rewrite save can't swap in the example house.
+- **Result:** 22 server tests, web typecheck/tests/build green; checked in headless Chrome (edit,
+  broken edit, manual *Reload home*).
+
 ## Decisions
 - **React Three Fiber + Vite + TypeScript** (gifslop's stack) over studio's no-build three.js
   modules: this UI has more state (live devices, HUD, placement, later camera panels), and
@@ -109,6 +122,8 @@ Checklists live in the issues; this is the shape.
 - **Emissive glow, not real lights**, for lit devices: constant light count, no shader recompiles.
 - **Phase 3 GPU work goes in workhorse** rather than a new GPU service: it already handles
   scheduling, VRAM, pausing for games and the busy contract.
+- **Poll the file's mtime, not a file watcher**, for home.yaml edits: inotify misses changes on
+  Unraid user shares and over SMB. A 1 s stat of two files costs nothing.
 - **Port 8780** on the LAN (gifslop 8765, workhorse 8770, studio 8790). Tailscale hostname `house`.
 
 ## Lessons

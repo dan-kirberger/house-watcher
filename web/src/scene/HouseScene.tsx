@@ -114,7 +114,7 @@ function Blockout({ home, floor, states, edit, onSurface }: SceneProps) {
 
 /** The owner's own .glb. Meshes named Floor_<id> (and their children) hide when that floor is cut away. */
 function GlbModel({ home, floor, edit, onSurface }: SceneProps) {
-  const { scene } = useGLTF(`/home-files/${home.model}`, false);
+  const { scene } = useGLTF(home.model_url ?? `/home-files/${home.model}`, false);
   const shown = useMemo(() => new Set(visibleFloors(home, floor).map((f) => f.id)), [home, floor]);
   useEffect(() => {
     scene.traverse((o: Object3D) => {

@@ -25,8 +25,9 @@ Without Home Assistant configured it runs with demo devices, so you can try it r
 ## Your house: home.yaml
 
 On first start the app writes an example house to `<data>/home/home.yaml`
-(`/mnt/user/appdata/house-watcher/home/home.yaml` on Unraid). Edit it to describe yours, then
-press *Reload home* in placement mode (or restart). The example explains every field. In short:
+(`/mnt/user/appdata/house-watcher/home/home.yaml` on Unraid). Edit it to describe yours and save:
+open pages pick up the change within a couple of seconds (a broken edit shows what's wrong and
+keeps the last good house). The example explains every field. In short:
 
 ```yaml
 name: Our house
@@ -71,6 +72,7 @@ date-time tag shown in the app); Unraid's Docker tab then offers *apply update*.
 | `HW_HASS_URL` | empty | Home Assistant base URL; empty = demo devices |
 | `HW_HASS_TOKEN` | empty | long-lived access token (stays on the server) |
 | `HW_DATA_DIR` | `/data` (image), `data/` (dev) | app state and `home/` (home.yaml, model) |
+| `HW_HOME_POLL` | `1` | seconds between checks of home.yaml and the model for edits; `0` = off |
 | `TZ` | `America/Chicago` | log timestamps |
 
 ## Development
