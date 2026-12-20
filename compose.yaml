@@ -1,0 +1,18 @@
+# Try the image on any Docker host, or run it on Unraid with the Compose Manager plugin.
+# Most people want the Unraid template instead: unraid/house-watcher.xml
+#   docker compose up -d --build
+# Settings come from .env (copy .env.example).
+services:
+  house-watcher:
+    build: .
+    image: ghcr.io/dan-kirberger/house-watcher:latest
+    container_name: house-watcher
+    restart: unless-stopped
+    ports:
+      - "8780:8000"
+    environment:
+      HW_HASS_URL: ${HW_HASS_URL:-}
+      HW_HASS_TOKEN: ${HW_HASS_TOKEN:-}
+      TZ: ${TZ:-America/Chicago}
+    volumes:
+      - ${HW_APPDATA:-/mnt/user/appdata/house-watcher}:/data  # home/home.yaml + your .glb live here

@@ -1,0 +1,49 @@
+# house-watcher home registry: the house's floors and rooms, and where each device is.
+#
+# This is a made-up example house. On first start the app copies it to <data>/home/home.yaml;
+# edit that copy (it is your real house, so it stays out of git). The page re-reads it on
+# "Reload home" or a restart.
+#
+# Coordinates are metres, Y up (three.js): x = east, z = south, y = height above the ground.
+# In the app, turn on Edit mode and click any surface to get its [x, y, z] to paste here.
+
+name: Example house
+
+# Optional: a .glb in the same folder as this file (named meshes per floor/room, e.g. Floor_1,
+# Room_living). Without one, the app draws a clean "blockout" from the room rectangles below.
+# model: house.glb
+
+floors:
+  - id: "1"
+    name: Ground floor
+    elevation: 0      # y of the floor surface
+    height: 2.6       # wall height
+  - id: "2"
+    name: Upstairs
+    elevation: 2.9
+    height: 2.5
+
+rooms:
+  # rect: [x0, z0, x1, z1] on the floor plan, in metres
+  - { id: living, name: Living room, floor: "1", rect: [0, 0, 5.5, 4.5] }
+  - { id: kitchen, name: Kitchen, floor: "1", rect: [5.5, 0, 9, 4.5] }
+  - { id: hall, name: Hall, floor: "1", rect: [0, 4.5, 3, 7] }
+  - { id: office, name: Office, floor: "1", rect: [3, 4.5, 9, 7] }
+  - { id: bedroom, name: Bedroom, floor: "2", rect: [0, 0, 5, 4.5] }
+  - { id: bath, name: Bathroom, floor: "2", rect: [5, 0, 9, 3] }
+  - { id: landing, name: Landing, floor: "2", rect: [0, 4.5, 9, 7] }
+  - { id: closet, name: Closet, floor: "2", rect: [5, 3, 9, 4.5] }
+
+devices:
+  # entity_id: the Home Assistant entity. type: light | switch | sensor | binary_sensor
+  - { entity_id: light.living_room_lamp, label: Living room lamp, type: light, room: living, position: [1.0, 1.4, 1.0] }
+  - { entity_id: light.living_room_ceiling, label: Living room ceiling, type: light, room: living, position: [2.75, 2.5, 2.25] }
+  - { entity_id: light.kitchen_pendants, label: Kitchen pendants, type: light, room: kitchen, position: [7.2, 2.2, 2.2] }
+  - { entity_id: switch.coffee_maker, label: Coffee maker, type: switch, room: kitchen, position: [8.6, 1.0, 0.5] }
+  - { entity_id: light.hall, label: Hall light, type: light, room: hall, position: [1.5, 2.5, 5.75] }
+  - { entity_id: switch.office_desk, label: Desk plug, type: switch, room: office, position: [7.5, 0.8, 6.5] }
+  - { entity_id: sensor.office_temperature, label: Office temperature, type: sensor, room: office, position: [3.3, 1.5, 5.5] }
+  - { entity_id: binary_sensor.front_door, label: Front door, type: binary_sensor, room: hall, position: [0.1, 1.0, 6.2] }
+  - { entity_id: light.bedroom, label: Bedroom light, type: light, room: bedroom, position: [2.5, 5.3, 2.25] }
+  - { entity_id: light.bathroom, label: Bathroom light, type: light, room: bath, position: [7.0, 5.3, 1.5] }
+  - { entity_id: sensor.bedroom_humidity, label: Bedroom humidity, type: sensor, room: bedroom, position: [4.8, 4.4, 4.0] }

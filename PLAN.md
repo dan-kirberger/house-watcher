@@ -1,0 +1,115 @@
+# house-watcher: plan and handoff
+
+A lightweight, self-hosted web app that renders an interactive 3D "dollhouse" of the house: a
+spatial dashboard to see and control smart-home devices live, built to grow into camera feeds
+and rough pet-location tracking. Hosted on the Unraid server, used over Tailscale.
+
+**Principles**
+- **Clean over photorealistic.** A stylised low-poly model (.glb, or the built-in blockout from
+  room rectangles) beats heavy scans or video projected onto geometry.
+- **Local-first and resilient.** Device viewing and control work even when the GPU PC is off.
+- **Modular and phased.** The 3D UI, the device-state layer and GPU computer vision are
+  separate pieces that fail independently.
+
+## Start here
+
+**As of 2026-12-20:** the repo is scaffolded and Phase 1 has a working skeleton, **checked locally**
+only (nothing is deployed yet, and it has never talked to the real Home Assistant).
+
+**What works today**
+- Blockout house from `home.yaml` rooms, orbit/zoom, floor cutaway (All / per floor), room labels: **checked locally**
+- Device markers by type with on/off glow, sensor values, tap to toggle, device card with brightness: **checked locally** (demo devices)
+- Placement mode: click a surface → `[x, y, z]`, the room it's in, and a home.yaml line to copy: **checked locally**
+- Live updates over `/api/ws`, demo hub (`MockHub`): **checked locally** + tests
+- `HassHub` (Home Assistant WebSocket API: auth, get_states, state_changed, call_service, reconnect): **tested against a fake HA** only
+- Phone layout (bottom sheet): **checked locally** in headless Chrome at 520 px
+- Docker image builds and runs: **checked locally**. GHCR publishing and the Unraid template: **assumed** (CI hasn't run yet)
+
+**The to-do list lives in GitHub issues.** [#9 Roadmap](https://github.com/dan-kirberger/house-watcher/issues/9)
+lists them all in order; each issue has its own checklist and notes. Tick boxes there as work
+lands, and keep this section's state summary true.
+
+**Next steps, in order**
+1. [#1](https://github.com/dan-kirberger/house-watcher/issues/1) Deploy to Unraid and connect Home Assistant
+2. [#2](https://github.com/dan-kirberger/house-watcher/issues/2) Describe the real house in `home.yaml`
+3. Phase 1 features: [#3](https://github.com/dan-kirberger/house-watcher/issues/3) save placements,
+   [#4](https://github.com/dan-kirberger/house-watcher/issues/4) more device types,
+   [#5](https://github.com/dan-kirberger/house-watcher/issues/5) reload on file change
+
+## Architecture
+
+```
+[Browser / phone, LAN or Tailscale]
+        │  HTTPS (Tailscale Serve) / HTTP :8780 · REST + WebSocket (/api/ws) · later WebRTC
+┌───────▼─────────────── Unraid (Docker) ───────────────────────────────┐
+│ house-watcher container                                               │
+│   web/dist (React Three Fiber)  +  FastAPI (server/housewatcher)       │
+│   /data/home/home.yaml (+ house.glb)   ← the private home registry    │
+│        │ WebSocket API (token stays server-side)                      │
+│   Home Assistant ───── devices          go2rtc / Frigate (Phase 2–3)  │
+└───────────────────────────────────────────────┬───────────────────────┘
+                                                │ LAN HTTP, sampled frames (Phase 3)
+                          ┌─────────────────────▼──────────────────────┐
+                          │ GPU PC: workhorse (separate repo)          │
+                          │ new `detect` task, X-Token / 503 Busy      │
+                          └────────────────────────────────────────────┘
+```
+
+- **Device state:** one server-side connection to Home Assistant's WebSocket API (`hub.py`),
+  fanned out to browsers over `/api/ws`. Without `HW_HASS_URL` the app runs demo devices.
+- **Control:** `POST /api/call {entity_id, service, data}`; only `toggle`/`turn_on`/`turn_off`
+  on lights and switches that are in home.yaml (see `hub.SERVICES`).
+- **The house:** `home.yaml` lists floors (elevation, height), rooms (`rect` on the floor plan)
+  and devices (`entity_id`, type, room, `[x, y, z]`). Metres, Y up. With `model: house.glb`,
+  that model is drawn instead of the blockout; meshes named `Floor_<id>` hide with cutaways.
+
+## Phases
+
+Checklists live in the issues; this is the shape.
+
+1. **Interactive 3D shell and smart devices (MVP).** House from room rectangles or a `.glb`,
+   cutaways, devices shown and switched in place, placement mode. Skeleton done (checked locally);
+   remaining: [#3](https://github.com/dan-kirberger/house-watcher/issues/3),
+   [#4](https://github.com/dan-kirberger/house-watcher/issues/4),
+   [#5](https://github.com/dan-kirberger/house-watcher/issues/5).
+2. **Cameras** ([#6](https://github.com/dan-kirberger/house-watcher/issues/6)). Camera markers
+   with FOV cones; tap for a WebRTC live view (go2rtc) in a panel, never projected onto geometry.
+3. **Where's the dog** ([#7](https://github.com/dan-kirberger/house-watcher/issues/7)). Room-level
+   "last seen" pin from camera detections mapped to anchor points; no projection math.
+
+## Open questions
+- **Frigate** isn't set up yet. The owner plans to get it running and configured, probably as part
+  of the `dan-land` lab/server repo. It detects `dog` out of the box and reports camera + zone to
+  MQTT/HA, which could make Phase 3 mostly config. Fallback: a `detect` task in workhorse. Phases 2
+  and 3 wait on it.
+- Is Home Assistant on the Unraid box (Docker/VM) or separate hardware? It only changes `HW_HASS_URL`.
+- How should the real floor plan be made: tape-measure rectangles (works today), a Sweet Home 3D
+  export, or a phone scan traced in Blender? See [#2](https://github.com/dan-kirberger/house-watcher/issues/2).
+- Should editing the house from the app be limited to certain Tailscale logins? See [#3](https://github.com/dan-kirberger/house-watcher/issues/3).
+
+## History
+### v0.1: scaffold, 2026-12-20, checked locally
+- **Why:** start the project with the same shape as the owner's other home-server apps.
+- **Changed:** FastAPI server (home registry, demo + Home Assistant hubs, WebSocket fan-out), React
+  Three Fiber UI (blockout, cutaway, devices, placement mode), Dockerfile, Unraid template, CI with
+  GHCR publishing, AGENTS.md/PLAN.md, run skill, `tools/ui-check.mjs` from gifslop.
+- **Result:** tests green (19 server, 6 web); UI checked in headless Chrome at desktop and phone
+  sizes; image builds and serves. Not deployed. To-do list moved into GitHub issues #1–#9.
+
+## Decisions
+- **React Three Fiber + Vite + TypeScript** (gifslop's stack) over studio's no-build three.js
+  modules: this UI has more state (live devices, HUD, placement, later camera panels), and
+  typecheck + vitest in CI pay for the build step.
+- **Python/FastAPI backend** (same as gifslop, studio, workhorse) as a thin proxy: it holds the HA
+  token, limits what browsers can call, and fans one HA connection out to many browsers.
+- **Blockout from room rectangles** as the default model: it works on day one with no 3D tools,
+  stays clean, and a .glb can replace it later without changing the registry.
+- **YAML registry in appdata**, not in git: this repo is public and the file describes the real house.
+- **Emissive glow, not real lights**, for lit devices: constant light count, no shader recompiles.
+- **Phase 3 GPU work goes in workhorse** rather than a new GPU service: it already handles
+  scheduling, VRAM, pausing for games and the busy contract.
+- **Port 8780** on the LAN (gifslop 8765, workhorse 8770, studio 8790). Tailscale hostname `house`.
+
+## Lessons
+- Headless Chrome needs `--enable-unsafe-swiftshader --use-angle=swiftshader` for WebGL screenshots.
+- drei `<Html>` overlays escape into the page's stacking context; give the canvas wrapper `z-index: 0`.

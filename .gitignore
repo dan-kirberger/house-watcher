@@ -1,0 +1,12 @@
+# App state, including the real home.yaml and house model: private, never in this public repo.
+data/
+.env
+*.log
+
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+web/dist/
+*.tsbuildinfo

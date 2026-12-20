@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!--
+  Unraid Docker template for house-watcher.
+  Install: in the Unraid terminal,
+    wget -O /boot/config/plugins/dockerMan/templates-user/my-house-watcher.xml https://raw.githubusercontent.com/dan-kirberger/house-watcher/main/unraid/house-watcher.xml
+  then Docker tab → Add Container → Template: house-watcher. See README.md.
+-->
+<Container version="2">
+  <Name>house-watcher</Name>
+  <Repository>ghcr.io/dan-kirberger/house-watcher:latest</Repository>
+  <Registry>https://github.com/dan-kirberger/house-watcher/pkgs/container/house-watcher</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/dan-kirberger/house-watcher/issues</Support>
+  <Project>https://github.com/dan-kirberger/house-watcher</Project>
+  <Overview>A 3D dollhouse of your home: see your Home Assistant lights, plugs and sensors where they are, and switch them by tapping them. Cameras and pet tracking come later.</Overview>
+  <Category>HomeAutomation: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8000]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/dan-kirberger/house-watcher/main/unraid/house-watcher.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/dan-kirberger/house-watcher/main/unraid/icon.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <!-- Unraid 7 "Use Tailscale": the container joins the tailnet as its own device and Tailscale
+       Serve gives it https://house.<tailnet>.ts.net (and tells the app who is calling).
+       Needs MagicDNS + HTTPS certificates enabled for the tailnet. Same setup as gifslop and studio. -->
+  <TailscaleEnabled>true</TailscaleEnabled>
+  <TailscaleHostname>house</TailscaleHostname>
+  <TailscaleIsExitNode>false</TailscaleIsExitNode>
+  <TailscaleSSH>false</TailscaleSSH>
+  <TailscaleUserspaceNetworking>true</TailscaleUserspaceNetworking>
+  <TailscaleLANAccess>false</TailscaleLANAccess>
+  <TailscaleServe>serve</TailscaleServe>
+  <TailscaleServePort>8000</TailscaleServePort>
+  <TailscaleWebUI>https://[hostname][magicdns]/</TailscaleWebUI>
+  <TailscaleStateDir>/data/.tailscale_state</TailscaleStateDir>
+  <Config Name="App data" Target="/data" Default="/mnt/user/appdata/house-watcher" Mode="rw" Description="Your house: home/home.yaml (rooms, devices and where they are) and an optional home/house.glb model. Also the container's Tailscale state." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/house-watcher</Config>
+  <Config Name="Web UI port" Target="8000" Default="8780" Mode="tcp" Description="Plain http on the server's LAN address. The Tailscale https address doesn't need it." Type="Port" Display="always" Required="false" Mask="false">8780</Config>
+  <Config Name="Home Assistant URL" Target="HW_HASS_URL" Default="" Mode="" Description="e.g. http://192.168.1.10:8123 (use the LAN address, not localhost). Empty = demo devices." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Home Assistant token" Target="HW_HASS_TOKEN" Default="" Mode="" Description="A long-lived access token: in Home Assistant, your profile → Security → Long-lived access tokens." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="Timezone" Target="TZ" Default="America/Chicago" Mode="" Description="For log timestamps." Type="Variable" Display="advanced" Required="false" Mask="false">America/Chicago</Config>
+</Container>
