@@ -15,7 +15,7 @@ and rough pet-location tracking. Hosted on the Unraid server, used over Tailscal
 
 **As of 2026-12-20:** Phase 1 has a working skeleton. It is **deployed on Unraid** and reachable over
 Tailscale (demo devices), but has never talked to the real Home Assistant: HA itself still needs
-setting up ([#16](https://github.com/dan-kirberger/house-watcher/issues/16)).
+setting up ([dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11)).
 
 **What works today**
 - Blockout house from `home.yaml` rooms, orbit/zoom, floor cutaway (All / per floor), room labels: **checked locally**
@@ -37,7 +37,7 @@ lists them all in order; each issue has its own checklist and notes. Tick boxes 
 lands, and keep this section's state summary true.
 
 **Next steps, in order**
-1. [#16](https://github.com/dan-kirberger/house-watcher/issues/16) Set up Home Assistant (HA OS VM on
+1. [dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11) Set up Home Assistant (HA OS VM on
    Unraid, barely configured) and bring in the SmartThings devices; then finish
    [#1](https://github.com/dan-kirberger/house-watcher/issues/1) (URL + token, toggle a real light)
 2. [#2](https://github.com/dan-kirberger/house-watcher/issues/2) Describe the real house in `home.yaml`
@@ -90,7 +90,7 @@ Checklists live in the issues; this is the shape.
   MQTT/HA, which could make Phase 3 mostly config. Fallback: a `detect` task in workhorse. Phases 2
   and 3 wait on it.
 - Keep the SmartThings cloud integration, or move Zigbee/Z-Wave devices to a local USB radio on the
-  HA VM for local-first control? Decide once the cloud setup works. See [#16](https://github.com/dan-kirberger/house-watcher/issues/16).
+  HA VM for local-first control? Decide once the cloud setup works. See [dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11).
 - How should the real floor plan be made: tape-measure rectangles (works today), a Sweet Home 3D
   export, or a phone scan traced in Blender? See [#2](https://github.com/dan-kirberger/house-watcher/issues/2).
 - Should editing the house from the app be limited to certain Tailscale logins? See [#3](https://github.com/dan-kirberger/house-watcher/issues/3).
@@ -118,7 +118,7 @@ Checklists live in the issues; this is the shape.
 - Template installed, app open over Tailscale with demo devices. The container runs as root, so its
   `home/` files needed `chown nobody:users` + `chmod ug+rw` before an SMB user could save them.
 - Home Assistant turned out to be a Home Assistant OS VM on the Unraid box, mostly unconfigured; its
-  devices are spread across a SmartThings hub and other apps. Setting it up became #16.
+  devices are spread across a SmartThings hub and other apps. Setting it up became dan-land#11 (HA is shared infrastructure, so it is tracked there).
 
 ## Decisions
 - **React Three Fiber + Vite + TypeScript** (gifslop's stack) over studio's no-build three.js
