@@ -13,8 +13,9 @@ and rough pet-location tracking. Hosted on the Unraid server, used over Tailscal
 
 ## Start here
 
-**As of 2026-12-20:** the repo is scaffolded and Phase 1 has a working skeleton, **checked locally**
-only (nothing is deployed yet, and it has never talked to the real Home Assistant).
+**As of 2026-12-20:** Phase 1 has a working skeleton. It is **deployed on Unraid** and reachable over
+Tailscale (demo devices), but has never talked to the real Home Assistant: HA itself still needs
+setting up ([dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11)).
 
 **What works today**
 - Blockout house from `home.yaml` rooms, orbit/zoom, floor cutaway (All / per floor), room labels: **checked locally**
@@ -23,23 +24,25 @@ only (nothing is deployed yet, and it has never talked to the real Home Assistan
 - Live updates over `/api/ws`, demo hub (`MockHub`): **checked locally** + tests
 - Saving `home.yaml` (or the .glb) updates open pages within ~2 s, no reload; a broken save keeps the
   last good house and shows the error banner ([#5](https://github.com/dan-kirberger/house-watcher/issues/5)):
-  **checked locally** in headless Chrome + tests. The .glb cache-busting is tested on the server only
+  **checked locally** in headless Chrome + tests, merged (#15); not yet seen on Unraid. The .glb
+  cache-busting is tested on the server only
 - `HassHub` (Home Assistant WebSocket API: auth, get_states, state_changed, call_service, reconnect): **tested against a fake HA** only
 - Phone layout (bottom sheet): **checked locally** in headless Chrome at 520 px
 - Docker image builds and runs: **checked locally**. CI green and `ghcr.io/dan-kirberger/house-watcher:latest`
-  published and anonymously pullable: **verified** 2026-12-20. Unraid template: **assumed** until #1
+  published and anonymously pullable: **verified** 2026-12-20. Unraid template installed and the app
+  open over Tailscale; home.yaml edited over SMB after fixing its permissions: **verified on Unraid** 2026-12-20
 
 **The to-do list lives in GitHub issues.** [#9 Roadmap](https://github.com/dan-kirberger/house-watcher/issues/9)
 lists them all in order; each issue has its own checklist and notes. Tick boxes there as work
 lands, and keep this section's state summary true.
 
 **Next steps, in order**
-1. [#1](https://github.com/dan-kirberger/house-watcher/issues/1) Deploy to Unraid and connect Home Assistant
+1. [dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11) Set up Home Assistant (HA OS VM on
+   Unraid, barely configured) and bring in the SmartThings devices; then finish
+   [#1](https://github.com/dan-kirberger/house-watcher/issues/1) (URL + token, toggle a real light)
 2. [#2](https://github.com/dan-kirberger/house-watcher/issues/2) Describe the real house in `home.yaml`
 3. Phase 1 features: [#3](https://github.com/dan-kirberger/house-watcher/issues/3) save placements,
    [#4](https://github.com/dan-kirberger/house-watcher/issues/4) more device types
-   ([#5](https://github.com/dan-kirberger/house-watcher/issues/5) reload on file change is done locally;
-   close it once it's seen working on Unraid, editing over SMB)
 
 ## Architecture
 
@@ -86,7 +89,8 @@ Checklists live in the issues; this is the shape.
   of the `dan-land` lab/server repo. It detects `dog` out of the box and reports camera + zone to
   MQTT/HA, which could make Phase 3 mostly config. Fallback: a `detect` task in workhorse. Phases 2
   and 3 wait on it.
-- Is Home Assistant on the Unraid box (Docker/VM) or separate hardware? It only changes `HW_HASS_URL`.
+- Keep the SmartThings cloud integration, or move Zigbee/Z-Wave devices to a local USB radio on the
+  HA VM for local-first control? Decide once the cloud setup works. See [dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11).
 - How should the real floor plan be made: tape-measure rectangles (works today), a Sweet Home 3D
   export, or a phone scan traced in Blender? See [#2](https://github.com/dan-kirberger/house-watcher/issues/2).
 - Should editing the house from the app be limited to certain Tailscale logins? See [#3](https://github.com/dan-kirberger/house-watcher/issues/3).
@@ -110,6 +114,12 @@ Checklists live in the issues; this is the shape.
 - **Result:** 22 server tests, web typecheck/tests/build green; checked in headless Chrome (edit,
   broken edit, manual *Reload home*).
 
+### Deployed, 2026-12-20, verified on Unraid
+- Template installed, app open over Tailscale with demo devices. The container runs as root, so its
+  `home/` files needed `chown nobody:users` + `chmod ug+rw` before an SMB user could save them.
+- Home Assistant turned out to be a Home Assistant OS VM on the Unraid box, mostly unconfigured; its
+  devices are spread across a SmartThings hub and other apps. Setting it up became dan-land#11 (HA is shared infrastructure, so it is tracked there).
+
 ## Decisions
 - **React Three Fiber + Vite + TypeScript** (gifslop's stack) over studio's no-build three.js
   modules: this UI has more state (live devices, HUD, placement, later camera panels), and
@@ -127,5 +137,8 @@ Checklists live in the issues; this is the shape.
 - **Port 8780** on the LAN (gifslop 8765, workhorse 8770, studio 8790). Tailscale hostname `house`.
 
 ## Lessons
+- Files the container creates in appdata are root-owned; an SMB user can't save them until they're
+  `nobody:users` with group write. (Could be done by the app on first start; not yet.)
+- Use the HA VM's LAN IP in `HW_HASS_URL`; `homeassistant.local` (mDNS) doesn't resolve inside a container.
 - Headless Chrome needs `--enable-unsafe-swiftshader --use-angle=swiftshader` for WebGL screenshots.
 - drei `<Html>` overlays escape into the page's stacking context; give the canvas wrapper `z-index: 0`.
