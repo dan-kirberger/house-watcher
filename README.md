@@ -85,3 +85,11 @@ cd web && npm run dev                     # or Vite on :5173 with hot reload, AP
 
 Put `HW_HASS_URL` / `HW_HASS_TOKEN` in a `.env` at the repo root (see `.env.example`) to use
 the real Home Assistant locally. Conventions, layout and checks: [AGENTS.md](AGENTS.md).
+
+### Secret scanning (gitleaks)
+
+This repo uses a tracked Git pre-commit hook (`.githooks/pre-commit`) to block accidental secret commits on Windows, macOS, and Linux, plus a CI check (`.github/workflows/gitleaks.yml`).
+
+- Install `gitleaks`: `winget install Gitleaks.Gitleaks` (Windows), `brew install gitleaks` (macOS), or from [gitleaks releases](https://github.com/gitleaks/gitleaks/releases) (Linux).
+- Enable hooks once per clone: `git config core.hooksPath .githooks`.
+- Emergency bypass: `SKIP_GITLEAKS=1 git commit ...`.
