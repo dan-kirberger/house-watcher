@@ -10,6 +10,8 @@ inside, from a desktop or a phone. Live camera views and "where's the dog?" are 
 It runs as one Docker container on an Unraid server and is used over Tailscale or the LAN.
 Without Home Assistant configured it runs with demo devices, so you can try it right away.
 
+![The example house: lit rooms, light spilling through doorways, and six downlights on one wall switch](docs/images/light-pools.png)
+
 ## Using it
 
 - **Look around:** drag to orbit, scroll or pinch to zoom, right-drag or two-finger drag to pan.
@@ -17,6 +19,11 @@ Without Home Assistant configured it runs with demo devices, so you can try it r
   floors under it.
 - **Devices:** tap a light or plug to switch it. The side panel (bottom sheet on a phone) lists
   every device by room; pick one for its card, with brightness for lights.
+- **Light reach:** lights that are on light up the floor and walls they really reach, stopping at
+  walls and spilling through doorways. *Show light reach* outlines every light's area, on or off
+  (blue = what an off light would cover). Select a light to see its own.
+- **Cameras:** *Show camera views* paints what each camera can see, stopping at walls. They can be listed
+  before they're connected to anything. Live video isn't in the app yet.
 - **Place devices:** click any floor or wall to get its `[x, y, z]`, the room it's in and a line
   to paste into `home.yaml`.
 - The chip at the top right says where device states come from: *Demo devices*,
@@ -39,7 +46,26 @@ devices:    # position: [x, y, z], y = height; get it from Place devices
   - { entity_id: light.living_room_lamp, label: Lamp, type: light, room: living, position: [1.0, 1.4, 1.0] }
 ```
 
-Device types today: `light`, `switch`, `sensor`, `binary_sensor`. With `model: house.glb` (a file
+Optional, and worth it (the example file shows each one): `openings` (doors, windows, glass sliders,
+railings, open-plan gaps), `furniture` (simple blocks), `outdoor: true` rooms (deck, porch), and for a wall switch `fixtures`, the bulbs it controls:
+
+```yaml
+openings:   # at: [x, z] of the middle, on a wall
+  - { type: door, floor: "1", at: [1.4, 4.5], width: 0.9 }
+furniture:
+  - { kind: sofa, room: living, rect: [1.5, 3.2, 3.9, 4.1], facing: n }
+devices:    # a wall switch is type: light, even if Home Assistant calls it switch.*
+  - { entity_id: switch.office, label: Office downlights, type: light, room: office,
+      position: [3.1, 1.2, 4.8], fixtures: [[4.5, 2.5, 5.7], [7, 2.5, 5.7]], beam: 80 }
+```
+
+`reach` (metres) and `beam` (degrees) tune how far and how wide a light shines. To get all this
+from a phone video, see [docs/walkthrough.md](docs/walkthrough.md).
+
+A camera takes `aim` (a point it looks at), `fov` (degrees) and `reach` (metres). For a half level,
+add a floor with an in-between `elevation`.
+
+Device types today: `light`, `switch`, `sensor`, `binary_sensor`, `camera` (position and view only). With `model: house.glb` (a file
 next to home.yaml) the app draws your own model instead of the blocks; name meshes
 `Floor_<id>` so cutaways can hide them, and export without Draco compression.
 

@@ -122,13 +122,14 @@ class MockHub(Hub):
     def watch(self, home: Home) -> None:
         super().watch(home)
         for i, d in enumerate(home.devices):
-            if d.entity_id in self.states:
+            if d.entity_id in self.states or d.type == "camera":  # no pretend video: cameras say "not connected"
                 continue
             attrs: dict[str, Any] = {"friendly_name": d.label}
             if d.type == "light":
                 on = i % 2 == 0
                 state = "on" if on else "off"
-                attrs |= {"brightness": 200 if on else None, "color_temp_kelvin": 2700 if on else None}
+                if d.domain == "light":  # a plain on/off wall switch (switch.*) has no brightness
+                    attrs |= {"brightness": 200 if on else None, "color_temp_kelvin": 2700 if on else None}
             elif d.type == "switch":
                 state = "off"
             elif d.type == "binary_sensor":

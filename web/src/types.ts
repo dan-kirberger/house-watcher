@@ -14,9 +14,25 @@ export interface Room {
   name: string;
   floor: string;
   rect: [number, number, number, number]; // x0, z0, x1, z1
+  outdoor?: boolean; // deck, porch: no walls
 }
 
-export type DeviceType = "light" | "switch" | "sensor" | "binary_sensor";
+export interface Opening {
+  type: "door" | "window" | "opening" | "railing" | "slider";
+  floor: string;
+  at: [number, number]; // x, z
+  width: number;
+}
+
+export interface Furniture {
+  kind: "sofa" | "chair" | "bed" | "table" | "counter" | "tv" | "stairs" | "car" | "block";
+  room: string;
+  rect: [number, number, number, number];
+  height?: number | null;
+  facing: "n" | "e" | "s" | "w";
+}
+
+export type DeviceType = "light" | "switch" | "sensor" | "binary_sensor" | "camera";
 
 export interface Device {
   entity_id: string;
@@ -24,6 +40,11 @@ export interface Device {
   type: DeviceType;
   room: string;
   position: Vec3;
+  fixtures?: Vec3[]; // lights only: the bulbs a wall switch at `position` controls
+  reach?: number | null;
+  beam?: number | null;
+  aim?: Vec3 | null; // cameras only
+  fov?: number;
 }
 
 export interface Home {
@@ -32,6 +53,8 @@ export interface Home {
   model_url?: string; // set by the server with the model; changes when the file does
   floors: Floor[];
   rooms: Room[];
+  openings?: Opening[];
+  furniture?: Furniture[];
   devices: Device[];
 }
 

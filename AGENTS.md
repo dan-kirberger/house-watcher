@@ -29,7 +29,10 @@ web/src/               React 19 + Vite + TypeScript + React Three Fiber (three.j
   App.tsx              HUD: header, floor picker, side panel / phone bottom sheet, device card, placement
   scene/HouseScene.tsx Canvas, blockout house from room rectangles (or the owner's .glb), cutaway
   scene/DeviceMarker.tsx  one device: shape by type, glow by state, label
-  geometry.ts          pure helpers (walls, visible floors, room at point, state → look) + tests
+  scene/LightPools.tsx what each bulb lights (shader on thin surfaces over floor and walls), reach outline
+  geometry.ts          pure helpers (visible floors, room at point, state → look) + tests
+  layout.ts            walls with openings, full-height wireframe, block furniture (pure) + tests
+  light.ts             each bulb's lit area: reach, blocked by walls, through doors (pure) + tests
   url.ts               view state in the URL hash
   api.ts               REST calls + useLive() WebSocket hook
 tools/ui-check.mjs     headless Chrome driver for looking at the UI (software WebGL)
@@ -81,6 +84,8 @@ Skills with step-by-step recipes live in `.claude/skills/` (any agent can read t
   are in `home.yaml`; widen that list deliberately.
 - **Both hubs share one interface** (`Hub` in hub.py) and HA's state shape. New device types:
   add to `DeviceType` (home.py and types.ts), `MockHub.watch`, `lookOf` and `DeviceMarker`.
+- **A wall switch is a light.** `type: light` with `position` = the switch and `fixtures` = its bulbs,
+  whatever domain the entity has. `canDim` decides whether it gets a brightness slider.
 - **Coordinates:** metres, Y up (three.js), x east, z south; room `rect` is `[x0, z0, x1, z1]`.
   A .glb must use the same frame; meshes named `Floor_<id>` hide when that floor is cut away.
 - **Errors are sentences for people.** `HomeError` and `HubError` messages are shown as-is.
@@ -93,7 +98,8 @@ Skills with step-by-step recipes live in `.claude/skills/` (any agent can read t
 - Headless Chrome needs SwiftShader for WebGL (ui-check.mjs passes the flags), and won't go
   narrower than about 500 px: check phone layouts at `--size 520x900m`.
 - Material/light changes: don't add or remove three.js lights per device; a change in light
-  count recompiles every shader (a visible stutter on toggle). Glow is emissive + halo instead.
+  count recompiles every shader (a visible stutter on toggle). Glow is emissive + halo, and light on
+  floors and walls is `LightPools`' own shader, where a toggle only changes a uniform.
 - drei `<Html>` labels are DOM; `.stage` has its own stacking context so they stay under the HUD.
 - `useGLTF(url, false)`: Draco is off so nothing is fetched from Google's CDN; export the .glb
   without Draco compression.

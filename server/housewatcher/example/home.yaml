@@ -33,12 +33,60 @@ rooms:
   - { id: bath, name: Bathroom, floor: "2", rect: [5, 0, 9, 3] }
   - { id: landing, name: Landing, floor: "2", rect: [0, 4.5, 9, 7] }
   - { id: closet, name: Closet, floor: "2", rect: [5, 3, 9, 4.5] }
+  # outdoor: a floor with no walls (deck, porch, patio). name: "" hides the label.
+  - { id: patio, name: Patio, floor: "1", rect: [3.2, 7, 6.4, 9.5], outdoor: true }
+
+# Gaps in the walls. type: door | window | slider (glass door to outside) | opening (no wall there, for
+# open plan) | railing (no wall, low rail). at: [x, z] of the middle, on a wall; width in metres.
+# Light spills through doors, openings and railings into the next room.
+openings:
+  - { type: door, floor: "1", at: [0, 5.9], width: 1.0 }        # front door
+  - { type: opening, floor: "1", at: [5.5, 2.6], width: 2.4 }   # living room <-> kitchen
+  - { type: door, floor: "1", at: [1.4, 4.5] }
+  - { type: door, floor: "1", at: [3, 5.2] }
+  - { type: slider, floor: "1", at: [4.8, 7], width: 1.8 }
+  - { type: window, floor: "1", at: [2.6, 0], width: 2.2 }
+  - { type: window, floor: "1", at: [7.4, 0], width: 1.4 }
+  - { type: window, floor: "1", at: [9, 5.8], width: 1.4 }
+  - { type: door, floor: "2", at: [4.2, 4.5] }
+  - { type: door, floor: "2", at: [7, 4.5] }
+  - { type: door, floor: "2", at: [5, 2.5] }
+  - { type: window, floor: "2", at: [2.5, 0], width: 1.8 }
+  - { type: window, floor: "2", at: [7.5, 0], width: 0.8 }
+  - { type: window, floor: "2", at: [5.5, 7], width: 1.6 }
+
+# Simple blocks so rooms are easy to recognise. kind: sofa | chair | bed | table | counter | tv |
+# stairs | car | block. facing: n | e | s | w, the way you look when sitting on it (stairs: the way up).
+# height is optional (metres).
+furniture:
+  - { kind: sofa, room: living, rect: [1.5, 3.2, 3.9, 4.1], facing: n }
+  - { kind: table, room: living, rect: [2.1, 1.9, 3.3, 2.5], height: 0.4 }
+  - { kind: tv, room: living, rect: [1.8, 0.15, 3.6, 0.55], facing: s }
+  - { kind: table, room: living, rect: [0.7, 0.7, 1.3, 1.3], height: 0.55 }
+  - { kind: counter, room: kitchen, rect: [6.2, 0.1, 8.9, 0.7] }
+  - { kind: counter, room: kitchen, rect: [6.5, 1.9, 8.1, 2.7] }
+  - { kind: block, room: kitchen, rect: [8.2, 3.6, 8.9, 4.3], height: 1.8 }
+  - { kind: table, room: office, rect: [6.7, 6.2, 8.3, 6.85] }
+  - { kind: chair, room: office, rect: [7.2, 5.5, 7.7, 6.0], facing: s }
+  - { kind: stairs, room: hall, rect: [1.9, 6.0, 2.9, 6.95], facing: e, height: 2.6 }
+  - { kind: bed, room: bedroom, rect: [1.7, 0.2, 3.3, 2.2], facing: s }
+  - { kind: table, room: bedroom, rect: [1.1, 0.2, 1.6, 0.7], height: 0.5 }
+  - { kind: block, room: bath, rect: [7.2, 2.1, 8.9, 2.9], height: 0.55 }
+  - { kind: block, room: closet, rect: [8.4, 3.1, 8.9, 4.4], height: 2.0 }
 
 devices:
-  # entity_id: the Home Assistant entity. type: light | switch | sensor | binary_sensor
+  # entity_id: the Home Assistant entity. type: light | switch | sensor | binary_sensor | camera
+  #
+  # A wall switch that controls lights: type: light (even if Home Assistant calls it switch.*), with
+  # position = the switch on the wall and fixtures = where its bulbs are, one [x, y, z] each.
+  # Optional for lights: reach (how far it lights the floor, metres) and beam (cone angle in degrees,
+  # for recessed downlights). Without them the app guesses from the bulb's height.
+  #
+  # A camera: aim = a point it looks at, fov = how wide it sees in degrees (90), reach = how far (6 m).
+  # It can be listed before it exists in Home Assistant; the app says it isn't connected yet.
   - { entity_id: light.living_room_lamp, label: Living room lamp, type: light, room: living, position: [1.0, 1.4, 1.0] }
   - { entity_id: light.living_room_ceiling, label: Living room ceiling, type: light, room: living, position: [2.75, 2.5, 2.25] }
-  - { entity_id: light.kitchen_pendants, label: Kitchen pendants, type: light, room: kitchen, position: [7.2, 2.2, 2.2] }
+  - { entity_id: light.kitchen_pendants, label: Kitchen pendants, type: light, room: kitchen, position: [5.6, 1.2, 0.9], fixtures: [[6.9, 1.9, 2.3], [7.7, 1.9, 2.3]], reach: 3 }
   - { entity_id: switch.coffee_maker, label: Coffee maker, type: switch, room: kitchen, position: [8.6, 1.0, 0.5] }
   - { entity_id: light.hall, label: Hall light, type: light, room: hall, position: [1.5, 2.5, 5.75] }
   - { entity_id: switch.office_desk, label: Desk plug, type: switch, room: office, position: [7.5, 0.8, 6.5] }
@@ -47,3 +95,7 @@ devices:
   - { entity_id: light.bedroom, label: Bedroom light, type: light, room: bedroom, position: [2.5, 5.3, 2.25] }
   - { entity_id: light.bathroom, label: Bathroom light, type: light, room: bath, position: [7.0, 5.3, 1.5] }
   - { entity_id: sensor.bedroom_humidity, label: Bedroom humidity, type: sensor, room: bedroom, position: [4.8, 4.4, 4.0] }
+  - { entity_id: switch.office_ceiling, label: Office downlights, type: light, room: office, position: [3.1, 1.2, 4.75], beam: 80, fixtures: [[4.5, 2.55, 5.1], [6, 2.55, 5.1], [7.5, 2.55, 5.1], [4.5, 2.55, 6.4], [6, 2.55, 6.4], [7.5, 2.55, 6.4]] }
+  - { entity_id: light.landing, label: Landing lights, type: light, room: landing, position: [0.1, 4.1, 5], fixtures: [[2.2, 5.3, 5.75], [6.8, 5.3, 5.75]] }
+  - { entity_id: camera.living_room, label: Living room camera, type: camera, room: living, position: [0.2, 1.9, 4.3], aim: [3.2, 0.5, 1.6] }
+  - { entity_id: camera.hall, label: Hall camera, type: camera, room: hall, position: [2.8, 2.2, 4.7], aim: [0.4, 0.8, 6.2], fov: 100 }

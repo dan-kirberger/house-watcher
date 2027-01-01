@@ -35,6 +35,16 @@ def test_ensure_home_seeds_once(tmp_path: Path):
             "devices: [{entity_id: Light X, label: X, type: light, room: a, position: [0, 0, 0]}]\n",
             "entity_id",
         ),
+        (
+            "floors: [{id: '1', name: G}]\nrooms: [{id: a, name: A, floor: '1', rect: [0, 0, 4, 4]}]\n"
+            "openings: [{type: door, floor: '1', at: [2, 2]}]\n",
+            "isn't on a wall",
+        ),
+        (
+            "floors: [{id: '1', name: G}]\nrooms: [{id: a, name: A, floor: '1', rect: [0, 0, 4, 4]}]\n"
+            "furniture: [{kind: sofa, room: b, rect: [0, 0, 1, 1]}]\n",
+            "sofa is in room 'b'",
+        ),
     ],
 )
 def test_bad_home_explains_itself(tmp_path: Path, yaml_text: str, expect: str):
