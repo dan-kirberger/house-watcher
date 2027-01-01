@@ -14,7 +14,8 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 EXAMPLE = Path(__file__).resolve().parent / "example" / "home.yaml"
-DeviceType = Literal["light", "switch", "sensor", "binary_sensor"]
+DeviceType = Literal["light", "switch", "sensor", "binary_sensor", "camera"]
+ON_WALL = 0.3  # metres an opening may be off its wall; the app snaps it on
 
 
 class Floor(BaseModel):
@@ -26,9 +27,30 @@ class Floor(BaseModel):
 
 class Room(BaseModel):
     id: str
-    name: str
+    name: str  # "" = no label (half of an L-shaped room, stairs)
     floor: str
     rect: tuple[float, float, float, float]  # x0, z0, x1, z1 (metres)
+    outdoor: bool = False  # deck, porch: a floor with no walls of its own
+
+
+class Opening(BaseModel):
+    """A gap in a wall. Light spills through doors, openings and railings into the next room."""
+
+    # opening = no wall there at all (open plan); railing = the same with a low rail; slider = glass door outside
+    type: Literal["door", "window", "opening", "railing", "slider"]
+    floor: str
+    at: tuple[float, float]  # x, z of its middle, on a wall
+    width: float = Field(default=0.9, gt=0)
+
+
+class Furniture(BaseModel):
+    """A few blocks that make a room recognisable; not meant to be exact."""
+
+    kind: Literal["sofa", "chair", "bed", "table", "counter", "tv", "stairs", "car", "block"] = "block"
+    room: str
+    rect: tuple[float, float, float, float]  # x0, z0, x1, z1 (metres)
+    height: float | None = Field(default=None, gt=0)  # None = usual for the kind
+    facing: Literal["n", "e", "s", "w"] = "s"  # the way you look sitting on it; stairs: the way up
 
 
 class Device(BaseModel):
@@ -37,10 +59,25 @@ class Device(BaseModel):
     type: DeviceType
     room: str
     position: tuple[float, float, float]  # x, y (up), z
+    # Lights only. `fixtures` is for a wall switch: position is the switch, fixtures are its bulbs.
+    fixtures: list[tuple[float, float, float]] = []
+    reach: float | None = Field(default=None, gt=0)  # how far it lights the floor, metres; None = guess from height
+    beam: float | None = Field(default=None, ge=10, le=170)  # cone angle in degrees for downlights; None = all round
+    # Cameras only: a point it looks at, and how wide it sees. `reach` is how far it sees usefully.
+    aim: tuple[float, float, float] | None = None
+    fov: float = Field(default=90, ge=10, le=360)
 
     @property
     def domain(self) -> str:
         return self.entity_id.split(".", 1)[0]
+
+
+def _on_wall(room: Room, at: tuple[float, float]) -> bool:
+    x, z = at
+    x0, z0, x1, z1 = room.rect
+    along_x = x0 <= x <= x1 and min(abs(z - z0), abs(z - z1)) <= ON_WALL
+    along_z = z0 <= z <= z1 and min(abs(x - x0), abs(x - x1)) <= ON_WALL
+    return along_x or along_z
 
 
 class Home(BaseModel):
@@ -48,6 +85,8 @@ class Home(BaseModel):
     model: str | None = None  # .glb next to home.yaml
     floors: list[Floor]
     rooms: list[Room] = []
+    openings: list[Opening] = []
+    furniture: list[Furniture] = []
     devices: list[Device] = []
 
     @model_validator(mode="after")
@@ -65,6 +104,12 @@ class Home(BaseModel):
         problems += [
             f"device {d.entity_id} is in room {d.room!r}, which isn't in rooms" for d in self.devices if d.room not in rooms
         ]
+        problems += [f"{f.kind} is in room {f.room!r}, which isn't in rooms" for f in self.furniture if f.room not in rooms]
+        for o in self.openings:
+            if o.floor not in floors:
+                problems.append(f"{o.type} at {list(o.at)} is on floor {o.floor!r}, which isn't in floors")
+            elif not any(_on_wall(r, o.at) for r in self.rooms if r.floor == o.floor and not r.outdoor):
+                problems.append(f"{o.type} at {list(o.at)} isn't on a wall of any room on floor {o.floor!r}")
         entities = [d.entity_id for d in self.devices]
         problems += [f"device {e} is listed twice" for e in sorted({e for e in entities if entities.count(e) > 1})]
         if problems:

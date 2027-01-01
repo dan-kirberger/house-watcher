@@ -51,7 +51,10 @@ code { font-size: 0.85em; color: var(--muted); }
   position: absolute; top: 56px; right: 14px; bottom: 14px; width: 320px; display: flex; flex-direction: column; gap: 10px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; overflow: auto;
 }
-.mode { width: 100%; }
+.modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.modes button { flex: 1; white-space: nowrap; }
+.cams.on { border-color: #2dd4bf; color: #99f6e4; }
+.reach.on { border-color: #5b8cff; color: #a9c2ff; }
 .editing .mode { border-color: #ff4d6d; color: #ff8fa3; }
 .hint { color: var(--muted); font-size: 13px; margin: 0; }
 .card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #1b1f25; }
@@ -81,10 +84,11 @@ code { font-size: 0.85em; color: var(--muted); }
 .dot.light.on { background: #ffcf70; box-shadow: 0 0 8px #ffcf70; }
 .dot.switch.on { background: #5ee08a; }
 .dot.sensor { background: #5cc8e0; border-radius: 2px; transform: rotate(45deg); }
+.dot.camera { background: #2dd4bf; border-radius: 3px; }
 .dot.binary_sensor.on { background: #ff8a5c; }
 .version { margin-top: auto; font-size: 11px; color: var(--muted); }
 
-.room-label { pointer-events: none; font-size: 11px; color: rgba(230, 233, 238, 0.65); white-space: nowrap; user-select: none; }
+.room-label { pointer-events: none; font-size: 11px; color: rgba(230, 233, 238, 0.85); text-shadow: 0 0 4px #000; white-space: nowrap; user-select: none; }
 .device-tag {
   pointer-events: none; white-space: nowrap; font-size: 11px; padding: 2px 6px; border-radius: 6px;
   background: rgba(17, 20, 24, 0.8); color: #cfe9f0;

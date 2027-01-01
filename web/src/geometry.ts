@@ -9,20 +9,6 @@ export interface Box {
   size: Vec3;
 }
 
-/** The four walls around a room, as boxes standing on the floor at `elevation`. */
-export function wallBoxes(rect: Room["rect"], elevation: number, height: number): Box[] {
-  const [x0, z0, x1, z1] = rect;
-  const y = elevation + height / 2;
-  const w = x1 - x0;
-  const d = z1 - z0;
-  return [
-    { center: [x0 + w / 2, y, z0], size: [w + WALL, height, WALL] },
-    { center: [x0 + w / 2, y, z1], size: [w + WALL, height, WALL] },
-    { center: [x0, y, z0 + d / 2], size: [WALL, height, d + WALL] },
-    { center: [x1, y, z0 + d / 2], size: [WALL, height, d + WALL] },
-  ];
-}
-
 export function floorsByElevation(home: Home): Floor[] {
   return [...home.floors].sort((a, b) => a.elevation - b.elevation);
 }
@@ -75,18 +61,30 @@ export interface Look {
 
 /** How a device should look given its live state. */
 export function lookOf(device: Device, st: EntityState | undefined): Look {
+  if (device.type === "camera" && !st) return { on: false, level: 0, text: "Not connected yet", known: false };
   if (!st || st.state === "unavailable" || st.state === "unknown") {
     return { on: false, level: 0, text: st ? "Unavailable" : "No data", known: false };
   }
   const on = st.state === "on";
   if (device.type === "light") {
     const b = typeof st.attributes.brightness === "number" ? (st.attributes.brightness as number) / 255 : on ? 1 : 0;
-    return { on, level: on ? b : 0, text: on ? `On · ${Math.round(b * 100)}%` : "Off", known: true };
+    const dims = canDim(device, st);
+    return { on, level: on ? b : 0, text: on && !dims ? "On" : on ? `On · ${Math.round(b * 100)}%` : "Off", known: true };
   }
   if (device.type === "switch") return { on, level: on ? 1 : 0, text: on ? "On" : "Off", known: true };
   if (device.type === "binary_sensor") return { on, level: on ? 1 : 0, text: on ? "Open / active" : "Closed / clear", known: true };
+  if (device.type === "camera") {
+    const live = st.state === "streaming" || st.state === "recording";
+    return { on: live, level: live ? 1 : 0, text: live ? st.state[0].toUpperCase() + st.state.slice(1) : "Connected", known: true };
+  }
   const unit = typeof st.attributes.unit_of_measurement === "string" ? ` ${st.attributes.unit_of_measurement}` : "";
   return { on: false, level: 0, text: `${st.state}${unit}`, known: true };
 }
 
 export const canToggle = (d: Device) => d.type === "light" || d.type === "switch";
+
+/** Dimmable? Not a plain on/off wall switch, which Home Assistant calls switch.* or an "onoff" light. */
+export function canDim(d: Device, st: EntityState | undefined): boolean {
+  const modes = st?.attributes.supported_color_modes;
+  return d.entity_id.startsWith("light.") && !(Array.isArray(modes) && modes.every((m) => m === "onoff"));
+}

@@ -40,6 +40,23 @@ def test_brightness(client):
     assert r.json()["state"]["attributes"]["brightness"] == 128
 
 
+def test_wall_switch_that_controls_lights(client):
+    body = client.get("/api/home").json()["home"]
+    dev = next(d for d in body["devices"] if d["entity_id"] == "switch.office_ceiling")
+    assert dev["type"] == "light" and len(dev["fixtures"]) == 6
+    r = client.post("/api/call", json={"entity_id": "switch.office_ceiling", "service": "turn_on"})
+    assert r.json()["state"]["state"] == "on" and "brightness" not in r.json()["state"]["attributes"]
+
+
+def test_cameras_are_listed_before_they_are_connected(client):
+    body = client.get("/api/home").json()["home"]
+    cam = next(d for d in body["devices"] if d["entity_id"] == "camera.hall")
+    assert cam["type"] == "camera" and cam["fov"] == 100
+    with client.websocket_connect("/api/ws") as ws:
+        assert "camera.hall" not in {s["entity_id"] for s in ws.receive_json()["states"]}
+    assert client.post("/api/call", json={"entity_id": "camera.hall", "service": "turn_off"}).status_code == 409
+
+
 def test_calls_are_limited(client):
     assert client.post("/api/call", json={"entity_id": "light.nope", "service": "toggle"}).status_code == 404
     r = client.post("/api/call", json={"entity_id": "sensor.office_temperature", "service": "toggle"})

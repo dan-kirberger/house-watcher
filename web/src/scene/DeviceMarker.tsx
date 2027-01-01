@@ -1,11 +1,12 @@
 import { Html } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { BufferGeometry, Float32BufferAttribute } from "three";
 import type { Look } from "../geometry";
 import type { Device } from "../types";
 
 const OFF = "#5b6270";
-const COLORS = { light: "#ffcf70", switch: "#5ee08a", sensor: "#5cc8e0", binary_sensor: "#ff8a5c" } as const;
+const COLORS = { light: "#ffcf70", switch: "#5ee08a", sensor: "#5cc8e0", binary_sensor: "#ff8a5c", camera: "#2dd4bf" } as const;
 
 interface Props {
   device: Device;
@@ -21,6 +22,13 @@ export function DeviceMarker({ device, look, selected, dim, onClick }: Props) {
   const color = look.on ? COLORS[device.type] : device.type === "sensor" && look.known ? COLORS.sensor : OFF;
   const glow = look.on ? 0.6 + look.level * 1.8 : 0;
   const material = <meshStandardMaterial color={color} emissive={color} emissiveIntensity={glow} toneMapped={!look.on} transparent={dim} opacity={dim ? 0.45 : 1} />;
+  const fixtures = device.type === "light" ? (device.fixtures ?? []) : [];
+  const [px, py, pz] = device.position;
+  // From the wall switch to each of its bulbs, shown while it's selected or pointed at.
+  const wires = useMemo(
+    () => new BufferGeometry().setAttribute("position", new Float32BufferAttribute((device.fixtures ?? []).flatMap(([x, y, z]) => [0, 0, 0, x - px, y - py, z - pz]), 3)),
+    [device, px, py, pz],
+  );
   return (
     <group
       position={device.position}
@@ -35,7 +43,26 @@ export function DeviceMarker({ device, look, selected, dim, onClick }: Props) {
         document.body.style.cursor = "";
       }}
     >
-      {device.type === "light" && (
+      {fixtures.length > 0 && (
+        <>
+          <mesh>
+            <boxGeometry args={[0.16, 0.24, 0.16]} />
+            {material}
+          </mesh>
+          {fixtures.map(([x, y, z], i) => (
+            <mesh key={i} position={[x - px, y - py, z - pz]}>
+              <sphereGeometry args={[0.1, 20, 14]} />
+              {material}
+            </mesh>
+          ))}
+          {(hover || selected) && (
+            <lineSegments geometry={wires} raycast={() => null}>
+              <lineBasicMaterial color={look.on ? COLORS.light : "#9fb2cc"} transparent opacity={0.7} depthWrite={false} />
+            </lineSegments>
+          )}
+        </>
+      )}
+      {device.type === "light" && !fixtures.length && (
         <>
           <mesh>
             <sphereGeometry args={[0.13, 24, 16]} />
@@ -66,6 +93,19 @@ export function DeviceMarker({ device, look, selected, dim, onClick }: Props) {
           <cylinderGeometry args={[0.09, 0.09, 0.2, 16]} />
           {material}
         </mesh>
+      )}
+      {device.type === "camera" && (
+        // A body with a lens pointing where it looks.
+        <group rotation={[0, device.aim ? Math.atan2(device.aim[0] - px, device.aim[2] - pz) : 0, 0]}>
+          <mesh>
+            <sphereGeometry args={[0.13, 20, 14]} />
+            <meshStandardMaterial color="#e6edf5" roughness={0.5} transparent={dim} opacity={dim ? 0.45 : 1} />
+          </mesh>
+          <mesh position={[0, 0, 0.13]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.09, 0.06, 0.1, 20]} />
+            <meshStandardMaterial color={COLORS.camera} emissive={COLORS.camera} emissiveIntensity={look.on ? 1.5 : 0.35} />
+          </mesh>
+        </group>
       )}
       {selected && (
         <mesh rotation={[-Math.PI / 2, 0, 0]}>

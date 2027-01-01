@@ -13,7 +13,7 @@ and rough pet-location tracking. Hosted on the Unraid server, used over Tailscal
 
 ## Start here
 
-**As of 2026-12-20:** Phase 1 has a working skeleton. It is **deployed on Unraid** and reachable over
+**As of 2027-01-01:** Phase 1 has a working skeleton. It is **deployed on Unraid** and reachable over
 Tailscale (demo devices), but has never talked to the real Home Assistant: HA itself still needs
 setting up ([dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11)).
 
@@ -21,6 +21,13 @@ setting up ([dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11)).
 - Blockout house from `home.yaml` rooms, orbit/zoom, floor cutaway (All / per floor), room labels: **checked locally**
 - Device markers by type with on/off glow, sensor values, tap to toggle, device card with brightness: **checked locally** (demo devices)
 - Placement mode: click a surface → `[x, y, z]`, the room it's in, and a home.yaml line to copy: **checked locally**
+- Doors, windows, block furniture and full-height wireframe from `home.yaml`; light pools that stop at walls
+  and spill through doors; *Show light reach*; wall switches with several `fixtures`: **checked locally**
+  (example house, desktop + phone size in headless Chrome) + tests. Not on Unraid, not seen on a real GPU/phone
+- Camera markers with view areas that stop at walls, listed before they're connected; glass sliders, railings,
+  outdoor areas, half-level floors: **checked locally** (example house + the real draft) + tests
+- The real house is drafted from a walkthrough video, on the `studio` share (`house-watcher/home/home.yaml`, with
+  `NOTES.md` listing the guesses): **checked locally**, sizes **assumed** (no measurements yet), not on Unraid
 - Live updates over `/api/ws`, demo hub (`MockHub`): **checked locally** + tests
 - Saving `home.yaml` (or the .glb) updates open pages within ~2 s, no reload; a broken save keeps the
   last good house and shows the error banner ([#5](https://github.com/dan-kirberger/house-watcher/issues/5)):
@@ -40,7 +47,10 @@ lands, and keep this section's state summary true.
 1. [dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11) Set up Home Assistant (HA OS VM on
    Unraid, barely configured) and bring in the SmartThings devices; then finish
    [#1](https://github.com/dan-kirberger/house-watcher/issues/1) (URL + token, toggle a real light)
-2. [#2](https://github.com/dan-kirberger/house-watcher/issues/2) Describe the real house in `home.yaml`
+2. [#2](https://github.com/dan-kirberger/house-watcher/issues/2) The real house: owner measures a few rooms and answers the
+   questions in `NOTES.md` on the share; fix the draft; update the Unraid container to this version **first**
+   (older versions reject `type: camera`); then copy the draft to appdata, keeping the old file.
+   How to redo it: [docs/walkthrough.md](docs/walkthrough.md)
 3. Phase 1 features: [#3](https://github.com/dan-kirberger/house-watcher/issues/3) save placements,
    [#4](https://github.com/dan-kirberger/house-watcher/issues/4) more device types
 
@@ -79,8 +89,8 @@ Checklists live in the issues; this is the shape.
    cutaways, devices shown and switched in place, placement mode. Skeleton done (checked locally);
    remaining: [#3](https://github.com/dan-kirberger/house-watcher/issues/3),
    [#4](https://github.com/dan-kirberger/house-watcher/issues/4).
-2. **Cameras** ([#6](https://github.com/dan-kirberger/house-watcher/issues/6)). Camera markers
-   with FOV cones; tap for a WebRTC live view (go2rtc) in a panel, never projected onto geometry.
+2. **Cameras** ([#6](https://github.com/dan-kirberger/house-watcher/issues/6)). Markers and view
+   areas are done (v0.3). Left: connect them (make/model decides how); tap for a WebRTC live view (go2rtc) in a panel, never projected onto geometry.
 3. **Where's the dog** ([#7](https://github.com/dan-kirberger/house-watcher/issues/7)). Room-level
    "last seen" pin from camera detections mapped to anchor points; no projection math.
 
@@ -91,8 +101,7 @@ Checklists live in the issues; this is the shape.
   and 3 wait on it.
 - Keep the SmartThings cloud integration, or move Zigbee/Z-Wave devices to a local USB radio on the
   HA VM for local-first control? Decide once the cloud setup works. See [dan-land#11](https://github.com/dan-kirberger/dan-land/issues/11).
-- How should the real floor plan be made: tape-measure rectangles (works today), a Sweet Home 3D
-  export, or a phone scan traced in Blender? See [#2](https://github.com/dan-kirberger/house-watcher/issues/2).
+- Is the blockout with openings and furniture good enough once it's the real house, or is a `.glb` worth it? See [#2](https://github.com/dan-kirberger/house-watcher/issues/2).
 - Should editing the house from the app be limited to certain Tailscale logins? See [#3](https://github.com/dan-kirberger/house-watcher/issues/3).
 
 ## History
@@ -120,7 +129,24 @@ Checklists live in the issues; this is the shape.
 - Home Assistant turned out to be a Home Assistant OS VM on the Unraid box, mostly unconfigured; its
   devices are spread across a SmartThings hub and other apps. Setting it up became dan-land#11 (HA is shared infrastructure, so it is tracked there).
 
+### v0.3: light reach, openings, furniture and camera views, 2027-01-01, checked locally
+- **Why:** the owner is about to add wall switches to Home Assistant and wants to see which lights each
+  one controls and what area they cover, in a house that is easier to recognise.
+- **Changed:** `openings`, `furniture` and per-light `fixtures` / `reach` / `beam` in home.yaml (all optional, old
+  files still load); shared walls are merged and split at openings; each bulb gets a lit area on floor and
+  walls; *Show light reach* (`reach=1` in the URL); on/off switches used as lights get no brightness slider.
+- **Also:** `camera` devices (`aim`, `fov`), `slider` and `railing` openings, `outdoor` rooms, unlabelled rooms, a
+  closer starting view. A bulb outside every room now belongs to its device's floor.
+- **Result:** 26 server and 18 web tests green; looked at in headless Chrome. The wireframe may settle
+  [#20](https://github.com/dan-kirberger/house-watcher/issues/20), and the drop lines help with part of
+  [#21](https://github.com/dan-kirberger/house-watcher/issues/21) (bigger tap targets are still to do); the owner decides.
+
 ## Decisions
+- **Lit areas are worked out in 2D** (rays from each bulb against the floor's walls), drawn as thin surfaces
+  with one small shader. Real lights with shadows would cost a shadow map per bulb and recompile shaders.
+  Simplified: doors between rooms are always open, doors to outside shut, and furniture casts no shadow.
+- **The walkthrough video is a reference, not a texture source.** Video gives layout; sizes come from
+  measurements. Keeps the house low-poly and the footage private.
 - **React Three Fiber + Vite + TypeScript** (gifslop's stack) over studio's no-build three.js
   modules: this UI has more state (live devices, HUD, placement, later camera panels), and
   typecheck + vitest in CI pay for the build step.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { callService, getHome, getInfo, reloadHome, useLive } from "./api";
-import { canToggle, deviceSnippet, floorsByElevation, lookOf, roomAt, round2 } from "./geometry";
+import { canDim, canToggle, deviceSnippet, floorsByElevation, lookOf, roomAt, round2 } from "./geometry";
+import { type Fixture, homeFixtures, roomsLit } from "./light";
 import { HouseScene } from "./scene/HouseScene";
 import type { Device, Home, Info, Vec3 } from "./types";
 import { readView, type View, viewHash } from "./url";
@@ -56,6 +57,7 @@ export function App() {
   };
 
   const hub = live.hub ?? info?.hub;
+  const fixtures = useMemo(() => (home ? homeFixtures(home) : []), [home]);
   const selected = home?.devices.find((d) => d.entity_id === view.sel);
 
   return (
@@ -64,10 +66,13 @@ export function App() {
         {home ? (
           <HouseScene
             home={home}
+            fixtures={fixtures}
             floor={view.floor}
             states={live.states}
             selected={view.sel}
             edit={view.edit}
+            reach={view.reach}
+            cams={view.cams}
             pick={pick}
             onDevice={onDevice}
             onSurface={setPick}
@@ -94,13 +99,23 @@ export function App() {
             <button onClick={() => reloadHome().then((r) => (setHome(r.home), setHomeError(r.error)))}>Check again</button>
           </div>
         )}
-        <button className={`mode${view.edit ? " on" : ""}`} onClick={() => (setView({ edit: !view.edit }), setPick(null))}>
-          {view.edit ? "Done placing" : "Place devices"}
-        </button>
+        <div className="modes">
+          <button className={`mode${view.edit ? " on" : ""}`} onClick={() => (setView({ edit: !view.edit }), setPick(null))}>
+            {view.edit ? "Done placing" : "Place devices"}
+          </button>
+          <button className={`reach${view.reach ? " on" : ""}`} aria-pressed={view.reach} onClick={() => setView({ reach: !view.reach })} title="Outline the area every light covers, on or off">
+            {view.reach ? "Hide light reach" : "Show light reach"}
+          </button>
+          {home?.devices.some((d) => d.type === "camera") && (
+            <button className={`cams${view.cams ? " on" : ""}`} aria-pressed={view.cams} onClick={() => setView({ cams: !view.cams })} title="Show what every camera can see">
+              {view.cams ? "Hide camera views" : "Show camera views"}
+            </button>
+          )}
+        </div>
         {view.edit ? (
           <PlacementCard home={home} pick={pick} onCopied={() => flash("Copied. Paste it under devices: in home.yaml and save; the app picks it up by itself.")} onReload={() => reloadHome().then((r) => (setHome(r.home), setHomeError(r.error), flash(r.error || "Home reloaded.")))} />
         ) : selected ? (
-          <DeviceCard device={selected} home={home!} live={live} onCall={call} onClose={() => setView({ sel: "" })} />
+          <DeviceCard device={selected} home={home!} fixtures={fixtures} live={live} onCall={call} onClose={() => setView({ sel: "" })} />
         ) : (
           <p className="hint">Tap a light or plug to switch it. Drag to orbit, scroll or pinch to zoom.</p>
         )}
@@ -143,16 +158,18 @@ function FloorPicker({ home, floor, onPick }: { home: Home; floor: string; onPic
   );
 }
 
-function DeviceCard({ device, home, live, onCall, onClose }: { device: Device; home: Home; live: ReturnType<typeof useLive>; onCall: (d: Device, s: string, data?: Record<string, unknown>) => void; onClose: () => void }) {
+function DeviceCard({ device, home, fixtures, live, onCall, onClose }: { device: Device; home: Home; fixtures: Fixture[]; live: ReturnType<typeof useLive>; onCall: (d: Device, s: string, data?: Record<string, unknown>) => void; onClose: () => void }) {
   const look = lookOf(device, live.states[device.entity_id]);
   const room = home.rooms.find((r) => r.id === device.room);
+  const reaches = useMemo(() => roomsLit(home, fixtures.filter((f) => f.device === device)), [home, fixtures, device]);
+  const bulbs = device.fixtures?.length ?? 0;
   return (
     <section className="card">
       <div className="card-head">
         <div>
           <b>{device.label}</b>
           <div className="sub">
-            {room?.name} · <code>{device.entity_id}</code>
+            {room?.name || room?.id} · <code>{device.entity_id}</code>
           </div>
         </div>
         <button className="ghost" onClick={onClose} aria-label="Close">
@@ -160,12 +177,22 @@ function DeviceCard({ device, home, live, onCall, onClose }: { device: Device; h
         </button>
       </div>
       <div className={`state${look.on ? " on" : ""}`}>{look.text}</div>
+      {device.type === "light" && reaches.length > 0 && (
+        <p className="sub">
+          {bulbs > 1 ? `${bulbs} lights · ` : ""}Reaches {reaches.join(", ")}
+        </p>
+      )}
+      {device.type === "camera" && (
+        <p className="sub">
+          {reaches.length > 0 ? `Sees ${reaches.join(", ")}. ` : ""}Live video isn't in the app yet.
+        </p>
+      )}
       {canToggle(device) && (
         <button className="primary" disabled={!look.known} onClick={() => onCall(device, "toggle")}>
           Turn {look.on ? "off" : "on"}
         </button>
       )}
-      {device.type === "light" && look.known && (
+      {device.type === "light" && look.known && canDim(device, live.states[device.entity_id]) && (
         <label className="slider">
           Brightness
           <input
@@ -193,7 +220,7 @@ function PlacementCard({ home, pick, onCopied, onReload }: { home: Home | null; 
       {pick ? (
         <>
           <div className="coords">
-            [{pick.map((n) => round2(n)).join(", ")}] {room ? `· ${room.name}` : "· outside every room"}
+            [{pick.map((n) => round2(n)).join(", ")}] {room ? `· ${room.name || room.id}` : "· outside every room"}
           </div>
           <pre className="snippet">{snippet}</pre>
           <button className="primary" onClick={() => navigator.clipboard?.writeText(snippet).then(onCopied, () => {})}>
@@ -217,7 +244,7 @@ function DeviceList({ home, live, floor, selected, onSelect }: { home: Home; liv
     <div className="list">
       {rooms.map(({ room, devices }) => (
         <div key={room.id} className="group">
-          <div className="group-name">{room.name}</div>
+          <div className="group-name">{room.name || room.id}</div>
           {devices.map((d) => {
             const look = lookOf(d, live.states[d.entity_id]);
             return (
